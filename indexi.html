@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Web Scanner</title>
+<style>
+:root{--bg:#0b0d10;--panel:#11141a;--line:#1e242c;--txt:#c6cdd6;--dim:#79828e;--accent:#d9a441;--ok:#7fd6a4;--err:#e07070;--warn:#e0a870;--crit:#e05a5a;--hi:#e08060;--med:#e0c060;--lo:#88b0d8;--info:#8a94a0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+header{display:flex;align-items:center;justify-content:space-between;padding:0 16px;height:52px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+.brand{display:flex;align-items:center;gap:10px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;background:#333a43;transition:background .15s,box-shadow .15s}
+.dot.live{background:var(--ok);box-shadow:0 0 8px rgba(127,214,164,.6)}
+.hdr-right{font-size:12px;color:var(--dim);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+main{max-width:860px;margin:0 auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+@media(max-width:520px){main{padding:10px;gap:10px}input{font-size:16px}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.pad{padding:16px}
+label{display:block;font-size:12px;color:var(--dim);margin-bottom:6px}
+input{width:100%;background:#0c0f13;border:1px solid var(--line);border-radius:6px;color:var(--txt);padding:12px;font:inherit;outline:none;transition:border-color .12s}
+input:focus{border-color:#3c4652}
+.row{display:grid;grid-template-columns:1fr auto;gap:10px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{background:#161b22;border:1px solid #2a313a;color:var(--txt);padding:13px 16px;border-radius:6px;font:inherit;cursor:pointer;transition:border-color .12s,background .12s}
+button:hover:not(:disabled){border-color:#3c4652}
+button:disabled{opacity:.35;cursor:not-allowed}
+button.primary{background:var(--accent);border-color:var(--accent);color:#171208;font-weight:700;font-size:15px;letter-spacing:.02em}
+button.primary:hover:not(:disabled){filter:brightness(1.06)}
+button.ghost{background:transparent;border-color:var(--line);font-size:12px;padding:7px 11px}
+button.ghost:hover:not(:disabled){border-color:#3c4652}
+button.on{border-color:var(--accent);color:var(--accent)}
+.opts{margin-top:12px;display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.opts label{display:inline-flex;align-items:center;gap:6px;margin:0;color:var(--dim);font-size:12px;cursor:pointer}
+.opts input[type=checkbox]{width:auto;margin:0;cursor:pointer}
+.health{padding:10px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--dim);display:none}
+.health.show{display:block}
+.health .ok{color:var(--ok)}
+.health .bad{color:var(--err)}
+.health .list{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;margin-top:6px;line-height:1.6}
+.progress{padding:14px 16px;border-top:1px solid var(--line);display:none}
+.progress.show{display:block}
+.pbar{height:4px;background:#1a1f26;border-radius:2px;overflow:hidden}
+.pbar-fill{height:100%;background:var(--accent);width:0;transition:width .3s}
+.progress .lbl{font-size:12px;color:var(--dim);margin-top:8px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.summary{display:grid;grid-template-columns:repeat(5,1fr)}
+.sum{padding:14px 12px;border-right:1px solid var(--line);text-align:center;cursor:pointer;transition:background .12s}
+.sum:last-child{border-right:0}
+.sum:hover{background:#15191f}
+.sum.active{background:#181d24}
+.sum .n{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:22px;font-weight:600}
+.sum .k{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin-top:2px}
+.sum.crit .n{color:var(--crit)}
+.sum.hi .n{color:var(--hi)}
+.sum.med .n{color:var(--med)}
+.sum.lo .n{color:var(--lo)}
+.sum.info .n{color:var(--info)}
+.head-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 10px 0 16px;min-height:44px;border-bottom:1px solid var(--line)}
+.head-row h2{margin:0;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.head-row .tools{display:flex;gap:8px}
+.list{max-height:640px;overflow-y:auto}
+.empty{padding:36px 16px;text-align:center;color:var(--dim);font-size:13px;line-height:1.7}
+.finding{padding:12px 16px;border-bottom:1px solid var(--line);font-size:13px}
+.finding:last-child{border-bottom:0}
+.f-row{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.sev{padding:2px 8px;border-radius:10px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;flex:none}
+.sev.critical{background:rgba(224,90,90,.15);color:var(--crit)}
+.sev.high{background:rgba(224,128,96,.15);color:var(--hi)}
+.sev.medium{background:rgba(224,192,96,.15);color:var(--med)}
+.sev.low{background:rgba(136,176,216,.14);color:var(--lo)}
+.sev.info{background:rgba(138,148,160,.14);color:var(--info)}
+.cat{font-size:10px;color:var(--dim);padding:2px 7px;border-radius:8px;background:#171c22;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;text-transform:uppercase;flex:none}
+.f-title{flex:1 1 200px;min-width:0;font-weight:500;color:var(--txt);word-break:break-word}
+.f-detail{margin-top:6px;color:var(--dim);line-height:1.6}
+.f-evidence{margin-top:8px;background:#0a0c0f;border:1px solid var(--line);border-radius:4px;padding:8px 10px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:#a8b2be;white-space:pre-wrap;word-break:break-all;max-height:120px;overflow-y:auto}
+.f-url{margin-top:6px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:#4a525c;word-break:break-all}
+.log{height:180px;overflow-y:auto;padding:6px 0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.7;border-top:1px solid var(--line)}
+.ln{display:flex;gap:10px;padding:1px 16px;white-space:pre-wrap;word-break:break-word}
+.ln .ts{color:#4a525c;flex:none}
+.ln.ok .msg{color:var(--ok)}
+.ln.err .msg{color:var(--err)}
+.ln.warn .msg{color:var(--warn)}
+.filter-note{padding:10px 16px;background:#15191f;border-bottom:1px solid var(--line);font-size:12px;color:var(--dim)}
+details.deploy{margin-top:10px;border:1px solid var(--line);border-radius:6px;background:#0c0f13}
+details.deploy summary{padding:10px 12px;cursor:pointer;font-size:12px;color:var(--dim);list-style:none}
+details.deploy summary::-webkit-details-marker{display:none}
+details.deploy summary:before{content:"▸ ";color:var(--dim)}
+details.deploy[open] summary:before{content:"▾ "}
+details.deploy .body{padding:0 12px 12px;font-size:12px;color:var(--dim);line-height:1.7}
+details.deploy code{background:#171c22;padding:1px 5px;border-radius:3px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:var(--txt)}
+details.deploy pre{background:#0a0c0f;border:1px solid var(--line);border-radius:4px;padding:10px;overflow-x:auto;font-size:11px;line-height:1.5;color:#a8b2be;margin:8px 0}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="dot" id="dot"></span>Web Scanner</div>
+  <div class="hdr-right" id="clock"></div>
+</header>
+<main>
+  <section class="panel">
+    <div class="pad">
+      <label for="target">Target URL</label>
+      <div class="row">
+        <input id="target" placeholder="https://example.com" autocomplete="off" spellcheck="false" autocapitalize="off">
+        <button class="primary" id="btnScan">Scan</button>
+      </div>
+      <div class="opts">
+        <label><input type="checkbox" id="optDeep"> Deep path probe (65 paths)</label>
+        <label><input type="checkbox" id="optCrawl" checked> Crawl internal links</label>
+        <label><input type="checkbox" id="optHealth" checked> Health-check proxies first</label>
+      </div>
+      <details class="deploy">
+        <summary>Custom proxy (optional — for guaranteed reliability)</summary>
+        <div class="body">
+          Public proxies are rate-limited and flaky. Deploy your own Cloudflare Worker in 30 seconds — free, 100k requests/day, no card.
+          <pre>1. dash.cloudflare.com → Workers & Pages → Create Worker
+2. Delete default code, paste the snippet below, Deploy
+3. Copy your worker URL (https://your-name.workers.dev)
+4. Paste it in the "Custom proxy" box below</pre>
+          <pre>export default {
+  async fetch(request) {
+    const u = new URL(request.url);
+    const target = u.searchParams.get('url');
+    if (!target) return new Response('missing url', {status:400});
+    const r = await fetch(target, {headers: request.headers});
+    const h = new Headers(r.headers);
+    h.set('Access-Control-Allow-Origin', '*');
+    h.set('Access-Control-Expose-Headers', '*');
+    return new Response(r.body, {status: r.status, headers: h});
+  }
+}</pre>
+          <label style="margin-top:8px">Custom proxy URL (blank = public pool only)</label>
+          <input id="customProxy" placeholder="https://your-name.workers.dev/?url=" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px">
+          <div style="margin-top:6px">Worker must accept <code>?url=</code> and return the raw response with CORS headers.</div>
+        </div>
+      </details>
+    </div>
+    <div class="health" id="healthBox">
+      <div id="healthSummary">probing proxies…</div>
+      <div class="list" id="healthList"></div>
+    </div>
+    <div class="progress" id="prog">
+      <div class="pbar"><div class="pbar-fill" id="pbar"></div></div>
+      <div class="lbl" id="plbl">idle</div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="summary" id="summary">
+      <div class="sum crit" data-f="critical"><div class="n" id="nCrit">0</div><div class="k">Critical</div></div>
+      <div class="sum hi" data-f="high"><div class="n" id="nHi">0</div><div class="k">High</div></div>
+      <div class="sum med" data-f="medium"><div class="n" id="nMed">0</div><div class="k">Medium</div></div>
+      <div class="sum lo" data-f="low"><div class="n" id="nLo">0</div><div class="k">Low</div></div>
+      <div class="sum info" data-f="info"><div class="n" id="nInfo">0</div><div class="k">Info</div></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="head-row">
+      <h2>Findings</h2>
+      <div class="tools">
+        <button class="ghost" id="btnClearF">Clear filter</button>
+        <button class="ghost" id="btnExport">Export JSON</button>
+      </div>
+    </div>
+    <div class="filter-note" id="filterNote" style="display:none"></div>
+    <div class="list" id="findingsList">
+      <div class="empty">Enter a URL and hit Scan. Findings show here, sorted by severity.</div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="head-row">
+      <h2>Console</h2>
+      <div class="tools"><button class="ghost" id="btnClearL">Clear</button></div>
+    </div>
+    <div class="log" id="log"></div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const logEl = $('log');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function log(msg, level='info') {
+  const row = document.createElement('div');
+  row.className = 'ln ' + level;
+  const ts = document.createElement('span'); ts.className = 'ts'; ts.textContent = new Date().toLocaleTimeString('en-GB');
+  const m = document.createElement('span'); m.className = 'msg'; m.textContent = msg;
+  row.append(ts, m); logEl.appendChild(row);
+  while (logEl.children.length > 400) logEl.removeChild(logEl.firstChild);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+function setProgress(pct, lbl) {
+  $('prog').classList.add('show');
+  $('pbar').style.width = Math.min(100, Math.max(0, pct)) + '%';
+  $('plbl').textContent = lbl;
+}
+
+/* ============================================================
+   PROXY POOL — public list, health-checked before use
+   ============================================================ */
+const PUBLIC_PROXIES = [
+  { name: 'allorigins-raw',  build: u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u), mode: 'raw' },
+  { name: 'allorigins-json', build: u => 'https://api.allorigins.win/get?url=' + encodeURIComponent(u), mode: 'json' },
+  { name: 'cors.dev',        build: u => 'https://proxy.cors.dev/?url=' + encodeURIComponent(u), mode: 'raw' },
+  { name: 'cors.lol',        build: u => 'https://api.cors.lol/?url=' + encodeURIComponent(u), mode: 'raw' },
+  { name: 'thingproxy',      build: u => 'https://thingproxy.freeboard.io/fetch/' + u, mode: 'raw' },
+  { name: 'corsproxy.io',    build: u => 'https://corsproxy.io/?url=' + encodeURIComponent(u), mode: 'raw' },
+  { name: 'corsfix',         build: u => 'https://proxy.corsfix.com/?url=' + encodeURIComponent(u), mode: 'raw' },
+  { name: 'yacdn',           build: u => 'https://yacdn.org/proxy/' + u, mode: 'raw' },
+  { name: 'bridged',         build: u => 'https://cors.bridged.cc/' + u, mode: 'raw' },
+  { name: 'cors.sh',         build: u => 'https://proxy.cors.sh/' + u, mode: 'raw' },
+  { name: 'htmldriven',      build: u => 'https://cors-proxy.htmldriven.com/?url=' + encodeURIComponent(u), mode: 'raw' },
+  { name: 'codetabs',        build: u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u), mode: 'raw' },
+];
+
+/* Health-check state */
+const proxyHealth = new Map(); // name -> { ok, status, ms, via, error }
+
+async function healthCheck(proxy, testUrl = 'https://httpbin.org/get') {
+  const start = performance.now();
+  const ctrl = new AbortController();
+  const to = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const r = await fetch(proxy.build(testUrl), { signal: ctrl.signal, cache: 'no-store' });
+    clearTimeout(to);
+    if (!r.ok) return { ok: false, status: r.status, error: 'http ' + r.status };
+    let body;
+    if (proxy.mode === 'json') {
+      const j = await r.json();
+      body = j.contents || '';
+    } else {
+      body = await r.text();
+    }
+    if (!body || body.length < 10) return { ok: false, error: 'empty body' };
+    return { ok: true, status: r.status, ms: Math.round(performance.now() - start), via: proxy.name };
+  } catch (e) {
+    clearTimeout(to);
+    return { ok: false, error: e.name === 'AbortError' ? 'timeout' : e.message };
+  }
+}
+
+async function probeAllProxies() {
+  $('healthBox').classList.add('show');
+  $('healthSummary').textContent = 'probing ' + PUBLIC_PROXIES.length + ' public proxies…';
+  const results = [];
+  for (const p of PUBLIC_PROXIES) {
+    const h = await healthCheck(p);
+    proxyHealth.set(p.name, h);
+    results.push({ name: p.name, ...h });
+    $('healthList').innerHTML = results.map(r =>
+      '<div>' + (r.ok ? '<span class="ok">●</span> ' : '<span class="bad">○</span> ') +
+      r.name + ' ' + (r.ok ? r.ms + 'ms' : '<span class="bad">' + esc(r.error || 'fail') + '</span>') + '</div>'
+    ).join('');
+  }
+  const alive = results.filter(r => r.ok);
+  $('healthSummary').innerHTML = alive.length + ' / ' + results.length + ' proxies alive' +
+    (alive.length ? ' — using: ' + alive.map(r => '<span class="ok">' + r.name + '</span>').join(', ') : ' — <span class="bad">none alive, add a custom proxy</span>');
+  log('proxy health · ' + alive.length + '/' + results.length + ' alive', alive.length ? 'ok' : 'err');
+  return alive;
+}
+
+/* Build an ordered proxy list for a scan: custom first, then alive publics */
+function activeProxies() {
+  const list = [];
+  const custom = $('customProxy').value.trim();
+  if (custom) {
+    list.push({ name: 'custom', build: u => custom + encodeURIComponent(u), mode: 'raw', custom: true });
+  }
+  for (const p of PUBLIC_PROXIES) {
+    const h = proxyHealth.get(p.name);
+    if (h && h.ok) list.push(p);
+  }
+  // if health check was skipped, include all publics
+  if (!list.length) list.push(...PUBLIC_PROXIES);
+  return list;
+}
+
+/* ============================================================
+   FETCH THROUGH PROXY WITH FALLBACK ROTATION
+   ============================================================ */
+async function fetchVia(targetUrl, opts = {}) {
+  const proxies = activeProxies();
+  const errors = [];
+  // Direct first if same-origin or CORS-permissive target
+  if (opts.directFirst) {
+    try {
+      const ctrl = new AbortController();
+      const to = setTimeout(() => ctrl.abort(), 8000);
+      const r = await fetch(targetUrl, { signal: ctrl.signal, cache: 'no-store', credentials: 'omit' });
+      clearTimeout(to);
+      const text = await r.text();
+      const headers = {};
+      r.headers.forEach((v, k) => headers[k.toLowerCase()] = v);
+      return { status: r.status, headers, text, via: 'direct', url: targetUrl };
+    } catch (e) { errors.push('direct: ' + e.message); }
+  }
+
+  for (const p of proxies) {
+    try {
+      const ctrl = new AbortController();
+      const to = setTimeout(() => ctrl.abort(), opts.timeout || 10000);
+      const r = await fetch(p.build(targetUrl), { signal: ctrl.signal, cache: 'no-store' });
+      clearTimeout(to);
+      if (!r.ok) { errors.push(p.name + ': http ' + r.status); continue; }
+
+      let text, headers = {};
+      if (p.mode === 'json') {
+        const j = await r.json();
+        text = j.contents || '';
+        // allorigins /get returns status in j.status.http_code
+        const status = (j.status && j.status.http_code) || 200;
+        headers['content-type'] = (j.status && j.status.content_type) || '';
+        return { status, headers, text, via: p.name, url: targetUrl };
+      }
+
+      text = await r.text();
+      r.headers.forEach((v, k) => headers[k.toLowerCase()] = v);
+      return { status: r.status, headers, text, via: p.name, url: targetUrl };
+    } catch (e) {
+      errors.push(p.name + ': ' + (e.name === 'AbortError' ? 'timeout' : e.message));
+    }
+  }
+  throw new Error('all proxies failed · ' + errors.slice(0, 3).join(' · '));
+}
+
+async function pool(items, limit, fn) {
+  const out = new Array(items.length);
+  let i = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (true) {
+      const idx = i++;
+      if (idx >= items.length) return;
+      try { out[idx] = await fn(items[idx], idx); } catch { out[idx] = null; }
+    }
+  });
+  await Promise.all(workers);
+  return out;
+}
+
+/* ============================================================
+   RULES
+   ============================================================ */
+const SECRET_RULES = [
+  { name: 'AWS access key', sev: 'critical', re: /AKIA[0-9A-Z]{16}/g },
+  { name: 'AWS secret key', sev: 'critical', re: /aws[_-]?secret[_-]?access[_-]?key['"]?\s*[:=]\s*['"]?([A-Za-z0-9/+=]{40})/gi },
+  { name: 'Google API key', sev: 'high', re: /AIza[0-9A-Za-z_-]{35}/g },
+  { name: 'Stripe live key', sev: 'critical', re: /sk_live_[0-9a-zA-Z]{24,}/g },
+  { name: 'Stripe test key', sev: 'medium', re: /sk_test_[0-9a-zA-Z]{24,}/g },
+  { name: 'GitHub token', sev: 'critical', re: /(?:ghp|gho|ghu|ghs|ghr)_[0-9A-Za-z]{36}/g },
+  { name: 'Slack token', sev: 'high', re: /xox[baprs]-[0-9A-Za-z-]{10,}/g },
+  { name: 'Slack webhook', sev: 'high', re: /https:\/\/hooks\.slack\.com\/services\/[A-Z0-9/]+/g },
+  { name: 'Private key', sev: 'critical', re: /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY(?: BLOCK)?-----/g },
+  { name: 'JWT', sev: 'medium', re: /eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g },
+  { name: 'DB URI', sev: 'critical', re: /(?:mysql|postgres|postgresql|mongodb(?:\+srv)?|redis|amqp|mssql):\/\/[^\s"'<>]{6,}/gi },
+  { name: 'Firebase DB URL', sev: 'low', re: /https:\/\/[a-z0-9-]+\.firebaseio\.com/gi },
+  { name: 'Bearer token', sev: 'medium', re: /Bearer\s+[A-Za-z0-9._-]{20,}/g },
+  { name: 'Generic secret', sev: 'medium', re: /(?:api[_-]?key|apikey|secret|token|password|passwd|pwd|auth[_-]?key)['"]?\s*[:=]\s*['"]([^'"\s]{12,})['"]/gi },
+];
+
+const SENSITIVE_PATHS = [
+  { p:'/.env', sev:'critical', desc:'.env file — DB creds, API keys, SMTP passwords' },
+  { p:'/.env.local', sev:'critical', desc:'.env.local override' },
+  { p:'/.env.production', sev:'critical', desc:'.env.production' },
+  { p:'/.git/HEAD', sev:'critical', desc:'exposed .git repo — full source history' },
+  { p:'/.git/config', sev:'critical', desc:'.git config — remotes, auth paths' },
+  { p:'/.svn/entries', sev:'high', desc:'exposed SVN metadata' },
+  { p:'/.DS_Store', sev:'medium', desc:'directory listing leak' },
+  { p:'/.htaccess', sev:'high', desc:'Apache .htaccess' },
+  { p:'/web.config', sev:'high', desc:'IIS web.config — DB strings' },
+  { p:'/package.json', sev:'medium', desc:'npm manifest — dependencies' },
+  { p:'/composer.json', sev:'medium', desc:'Composer manifest' },
+  { p:'/composer.lock', sev:'medium', desc:'Composer lockfile' },
+  { p:'/yarn.lock', sev:'low', desc:'yarn lockfile' },
+  { p:'/package-lock.json', sev:'low', desc:'npm lockfile' },
+  { p:'/Dockerfile', sev:'medium', desc:'Dockerfile' },
+  { p:'/docker-compose.yml', sev:'high', desc:'docker-compose — env vars, passwords' },
+  { p:'/phpinfo.php', sev:'high', desc:'phpinfo — full env disclosure' },
+  { p:'/info.php', sev:'high', desc:'phpinfo variant' },
+  { p:'/test.php', sev:'medium', desc:'test script' },
+  { p:'/debug.php', sev:'high', desc:'debug script' },
+  { p:'/backup.zip', sev:'critical', desc:'backup archive — source + secrets' },
+  { p:'/backup.tar.gz', sev:'critical', desc:'backup archive' },
+  { p:'/www.zip', sev:'critical', desc:'web root archive' },
+  { p:'/site.zip', sev:'critical', desc:'site archive' },
+  { p:'/backup.sql', sev:'critical', desc:'SQL dump — full DB' },
+  { p:'/db.sql', sev:'critical', desc:'SQL dump' },
+  { p:'/dump.sql', sev:'critical', desc:'SQL dump' },
+  { p:'/database.sql', sev:'critical', desc:'SQL dump' },
+  { p:'/data.sql', sev:'critical', desc:'SQL dump' },
+  { p:'/wp-config.php', sev:'high', desc:'WordPress config — DB creds' },
+  { p:'/wp-config.php.bak', sev:'critical', desc:'WordPress config backup' },
+  { p:'/wp-config.php.old', sev:'critical', desc:'WordPress config backup' },
+  { p:'/wp-login.php', sev:'info', desc:'WordPress login' },
+  { p:'/xmlrpc.php', sev:'medium', desc:'XML-RPC — brute-force amplification' },
+  { p:'/config.php', sev:'high', desc:'PHP config' },
+  { p:'/config.json', sev:'high', desc:'JSON config' },
+  { p:'/config.yml', sev:'high', desc:'YAML config' },
+  { p:'/credentials.json', sev:'critical', desc:'credentials file' },
+  { p:'/.aws/credentials', sev:'critical', desc:'AWS credentials' },
+  { p:'/.aws/config', sev:'high', desc:'AWS config' },
+  { p:'/.ssh/id_rsa', sev:'critical', desc:'SSH private key' },
+  { p:'/id_rsa', sev:'critical', desc:'SSH private key' },
+  { p:'/server-status', sev:'medium', desc:'Apache server-status' },
+  { p:'/server-info', sev:'medium', desc:'Apache server-info' },
+  { p:'/actuator', sev:'medium', desc:'Spring actuator index' },
+  { p:'/actuator/env', sev:'high', desc:'Spring env — env vars' },
+  { p:'/actuator/heapdump', sev:'critical', desc:'JVM heap dump' },
+  { p:'/actuator/health', sev:'info', desc:'Spring health' },
+  { p:'/swagger-ui.html', sev:'medium', desc:'Swagger UI' },
+  { p:'/v2/api-docs', sev:'medium', desc:'Swagger API docs' },
+  { p:'/api-docs', sev:'medium', desc:'API docs' },
+  { p:'/openapi.json', sev:'medium', desc:'OpenAPI spec' },
+  { p:'/graphql', sev:'medium', desc:'GraphQL endpoint' },
+  { p:'/graphiql', sev:'medium', desc:'GraphiQL console' },
+  { p:'/phpmyadmin/', sev:'high', desc:'phpMyAdmin' },
+  { p:'/pma/', sev:'high', desc:'phpMyAdmin' },
+  { p:'/adminer.php', sev:'high', desc:'Adminer DB client' },
+  { p:'/manager/html', sev:'high', desc:'Tomcat manager' },
+  { p:'/console', sev:'high', desc:'admin console' },
+  { p:'/jenkins', sev:'medium', desc:'Jenkins' },
+  { p:'/error_log', sev:'high', desc:'error log' },
+  { p:'/access_log', sev:'high', desc:'access log' },
+  { p:'/uploads/', sev:'low', desc:'uploads directory' },
+  { p:'/backup/', sev:'medium', desc:'backup directory' },
+  { p:'/files/', sev:'low', desc:'files directory' },
+  { p:'/logs/', sev:'medium', desc:'logs directory' },
+];
+
+const SEC_HEADERS = [
+  { h: 'strict-transport-security', label: 'HSTS missing', sev: 'medium' },
+  { h: 'content-security-policy', label: 'CSP missing', sev: 'high' },
+  { h: 'x-frame-options', label: 'X-Frame-Options missing', sev: 'medium' },
+  { h: 'x-content-type-options', label: 'X-Content-Type-Options missing', sev: 'low' },
+  { h: 'referrer-policy', label: 'Referrer-Policy missing', sev: 'low' },
+  { h: 'permissions-policy', label: 'Permissions-Policy missing', sev: 'info' },
+];
+const VERSION_HEADERS = ['server', 'x-powered-by', 'x-aspnet-version', 'x-aspnetmvc-version', 'x-generator'];
+
+/* ============================================================
+   EXTRACTORS
+   ============================================================ */
+function scanSecrets(text, source) {
+  const hits = [];
+  const seen = new Set();
+  for (const rule of SECRET_RULES) {
+    rule.re.lastIndex = 0;
+    let m;
+    while ((m = rule.re.exec(text))) {
+      const raw = m[1] || m[0];
+      const key = rule.name + '::' + raw.slice(0, 40);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const masked = raw.length > 12 ? raw.slice(0, 6) + '…' + raw.slice(-4) : raw;
+      hits.push({ name: rule.name, sev: rule.sev, evidence: masked, source });
+      if (hits.length > 80) return hits;
+    }
+  }
+  return hits;
+}
+function extractEmails(text) {
+  const re = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
+  const out = new Set(); let m;
+  while ((m = re.exec(text))) {
+    const e = m[0].toLowerCase();
+    if (/\.(png|jpg|jpeg|gif|svg|webp|ico|css|js|woff2?|ttf|eot|map)$/i.test(e)) continue;
+    if (/(?:@(?:example|test|sentry|w3|schema|localhost)\.)/i.test(e)) continue;
+    if (e.length > 80) continue;
+    out.add(e);
+  }
+  return [...out];
+}
+function extractComments(html) {
+  const out = []; const re = /<!--([\s\S]*?)-->/g; let m;
+  while ((m = re.exec(html))) {
+    const c = m[1].trim();
+    if (!c || c.length > 800) continue;
+    if (/todo|fixme|hack|xxx|password|passwd|secret|api[_-]?key|token|internal|private|debug|admin|bearer|aws|ftp:|ssh:/i.test(c)) out.push(c);
+  }
+  return out;
+}
+function extractEndpoints(text) {
+  const out = new Set();
+  const re = /['"`](\/(?:api|v\d+|admin|internal|auth|user|account|graphql|rest|service|debug)[a-zA-Z0-9_\-./?=&]*)['"`]/g;
+  let m;
+  while ((m = re.exec(text))) {
+    const p = m[1];
+    if (p.length < 4 || p.length > 200) continue;
+    out.add(p); if (out.size > 50) break;
+  }
+  return [...out];
+}
+function extractScriptSources(doc, base) {
+  const out = new Set();
+  for (const s of doc.querySelectorAll('script[src]')) { try { out.add(new URL(s.getAttribute('src'), base).href); } catch {} }
+  return [...out];
+}
+function extractLinks(doc, base) {
+  const out = new Set();
+  for (const a of doc.querySelectorAll('a[href]')) {
+    try { const u = new URL(a.getAttribute('href'), base); if (/^https?:$/.test(u.protocol)) out.add(u.href.split('#')[0]); } catch {}
+    if (out.size > 200) break;
+  }
+  return [...out];
+}
+
+/* ============================================================
+   FINDINGS SINK
+   ============================================================ */
+let findings = [];
+let seenKeys = new Set();
+function addFinding(f) {
+  const key = (f.sev||'')+'|'+(f.title||'')+'|'+(f.url||'')+'|'+(f.evidence||'').slice(0,40);
+  if (seenKeys.has(key)) return;
+  seenKeys.add(key);
+  findings.push(f);
+}
+
+/* ============================================================
+   SCAN ORCHESTRATOR
+   ============================================================ */
+const state = { scanning: false, target: null, base: null };
+
+async function scan(target) {
+  if (state.scanning) return;
+  findings = []; seenKeys = new Set(); renderFindings();
+
+  try { state.target = new URL(target); } catch { log('invalid URL', 'err'); return; }
+  if (!/^https?:$/.test(state.target.protocol)) { log('only http/https', 'err'); return; }
+  state.base = state.target.origin + '/';
+
+  state.scanning = true; $('btnScan').disabled = true; $('dot').classList.add('live');
+  setProgress(0, 'starting'); log('scan start · ' + state.target.href, 'ok');
+
+  try {
+    /* ---- health check ---- */
+    if ($('optHealth').checked) {
+      setProgress(2, 'health-checking proxies');
+      await probeAllProxies();
+    } else {
+      log('proxy health-check skipped', 'warn');
+    }
+
+    /* ---- phase 1: homepage ---- */
+    setProgress(8, 'fetching homepage');
+    let home;
+    try { home = await fetchVia(state.target.href, { directFirst: true }); }
+    catch (e) {
+      // last-resort: try no-cors (status 0, opaque) just to see if host resolves
+      log('homepage blocked · ' + e.message, 'err');
+      throw e;
+    }
+    log('homepage · ' + home.status + ' · ' + home.text.length + 'b · ' + home.via, 'ok');
+    const homeSig = (home.text || '').slice(0, 240);
+
+    /* ---- phase 2: parse ---- */
+    setProgress(14, 'parsing html');
+    const doc = new DOMParser().parseFromString(home.text, 'text/html');
+    const gen = doc.querySelector('meta[name="generator"]');
+    if (gen) addFinding({ sev: 'info', cat: 'tech', title: 'Generator meta', detail: 'software/version disclosed', evidence: gen.getAttribute('content'), url: home.url });
+
+    /* ---- phase 3: metadata files ---- */
+    setProgress(20, 'metadata files');
+    const metaFiles = [
+      { p:'/robots.txt', sev:'info', cat:'recon', desc:'disallow entries reveal admin/backup paths' },
+      { p:'/sitemap.xml', sev:'info', cat:'recon', desc:'site structure' },
+      { p:'/.well-known/security.txt', sev:'info', cat:'recon', desc:'security contact' },
+    ];
+    const metaRes = await Promise.all(metaFiles.map((m, i) => fetchVia(new URL(m.p, state.base).href).catch(() => null)));
+    metaRes.forEach((r, i) => {
+      if (!r || r.status !== 200 || !r.text || isSoft200(r.text, homeSig)) return;
+      const snippet = r.text.slice(0, 240).replace(/\s+/g, ' ').trim();
+      addFinding({ sev: metaFiles[i].sev, cat: metaFiles[i].cat, title: metaFiles[i].p.slice(1) + ' readable', detail: metaFiles[i].desc, evidence: snippet, url: r.url });
+      if (metaFiles[i].p === '/robots.txt') {
+        const paths = [...r.text.matchAll(/^\s*Disallow:\s*(\S+)/gim)].map(m => m[1]).filter(p => p && p !== '/' && !p.includes('*'));
+        if (paths.length) {
+          log('robots.txt reveals ' + paths.length + ' disallowed paths', 'warn');
+          for (const p of paths.slice(0, 10)) addFinding({ sev:'low', cat:'recon', title:'robots disallow · ' + p, detail:'hidden path — often admin/backup', url:new URL(p, state.base).href });
+        }
+      }
+    });
+
+    /* ---- phase 4: homepage secrets / emails / comments ---- */
+    setProgress(28, 'scanning homepage');
+    for (const s of scanSecrets(home.text, home.url))
+      addFinding({ sev:s.sev, cat:'secrets', title:s.name + ' in page source', detail:'credential-shaped string', evidence:s.evidence, url:home.url });
+    const emails = extractEmails(home.text);
+    if (emails.length)
+      addFinding({ sev: emails.length > 3 ? 'low' : 'info', cat:'emails', title: emails.length + ' email(s) harvested', detail:'exposed addresses', evidence: emails.slice(0,20).join('\n'), url: home.url });
+    const comments = extractComments(home.text);
+    if (comments.length)
+      addFinding({ sev:'low', cat:'comments', title: comments.length + ' sensitive HTML comment(s)', detail:'developer notes leaked', evidence: comments.slice(0,5).map(c=>'<!-- '+c.slice(0,140)+' -->').join('\n\n'), url: home.url });
+
+    /* ---- phase 5: forms ---- */
+    setProgress(34, 'auditing forms');
+    const forms = doc.querySelectorAll('form');
+    let insecureForms = 0;
+    for (const form of forms) {
+      let action; try { action = new URL(form.getAttribute('action') || '', state.base); } catch { continue; }
+      const method = (form.getAttribute('method') || 'get').toLowerCase();
+      const hasPwd = !!form.querySelector('input[type=password]');
+      const names = [...form.querySelectorAll('input[name]')].map(i => i.getAttribute('name').toLowerCase());
+      const hasCsrf = names.some(n => /csrf|_token|authenticity_token|xsrf/.test(n));
+      if (hasPwd && method === 'get') { addFinding({ sev:'high', cat:'forms', title:'Password field on GET form', detail:'credentials in URL — logged everywhere', url:action.href }); insecureForms++; }
+      if (hasPwd && action.protocol === 'http:' && state.target.protocol === 'https:') { addFinding({ sev:'high', cat:'forms', title:'Login form over plaintext HTTP', detail:'credentials sent unencrypted', url:action.href }); insecureForms++; }
+      if (hasPwd && method === 'post' && !hasCsrf) { addFinding({ sev:'medium', cat:'forms', title:'Password form without CSRF token', detail:'no obvious anti-CSRF field', url:action.href }); insecureForms++; }
+    }
+    if (forms.length && !insecureForms) addFinding({ sev:'info', cat:'forms', title: forms.length + ' forms audited', detail:'no obvious password-in-GET or plaintext-action issues', url:home.url });
+
+    /* ---- phase 6: links / mixed content / external ---- */
+    setProgress(40, 'analyzing links');
+    const links = extractLinks(doc, state.base);
+    const external = new Set();
+    for (const l of links) { try { const u = new URL(l); if (u.host !== state.target.host) external.add(u.host); } catch {} }
+    if (external.size) addFinding({ sev:'info', cat:'content', title: external.size + ' external domain(s) referenced', detail:'third-party origins — supply-chain surface', evidence:[...external].slice(0,20).join('\n'), url:home.url });
+    if (state.target.protocol === 'https:') {
+      const mixed = (home.text.match(/["'](http:\/\/[^"'\s>]+)["']/g) || []).length;
+      if (mixed > 0) addFinding({ sev:'medium', cat:'content', title: mixed + ' plaintext http:// refs on https page', detail:'mixed content', evidence:(home.text.match(/["'](http:\/\/[^"'\s>]+)["']/g)||[]).slice(0,5).join('\n').slice(0,400), url:home.url });
+    }
+
+    /* ---- phase 7: sensitive paths ---- */
+    setProgress(48, 'probing sensitive paths');
+    const deep = $('optDeep').checked;
+    const paths = deep ? SENSITIVE_PATHS : SENSITIVE_PATHS.filter(x => ['critical','high'].includes(x.sev));
+    log('probing ' + paths.length + ' paths · concurrency 4', 'info');
+    let done = 0;
+    await pool(paths, 4, async (item) => {
+      const url = new URL(item.p, state.base).href;
+      let r; try { r = await fetchVia(url); } catch { return; }
+      done++; setProgress(48 + Math.round(done / paths.length * 20), 'probing ' + done + '/' + paths.length);
+      if (!r || r.status !== 200 || !r.text || r.text.length < 4) return;
+      if (isSoft200(r.text, homeSig)) return;
+      const preview = r.text.slice(0, 300).replace(/\s+/g, ' ').trim();
+      addFinding({ sev:item.sev, cat:'exposed', title:item.p.slice(1) + ' reachable', detail:item.desc, evidence:'status 200 · ' + r.text.length + 'b · ' + (r.headers['content-type']||'no ct') + '\n' + preview, url });
+      log('HIT · ' + item.p + ' · ' + r.text.length + 'b', item.sev === 'critical' ? 'err' : 'warn');
+      for (const s of scanSecrets(r.text, url))
+        addFinding({ sev: s.sev === 'critical' ? 'critical' : 'high', cat:'secrets', title:s.name + ' inside ' + item.p, detail:'exposed file contains a credential', evidence:s.evidence, url });
+    });
+
+    /* ---- phase 8: crawl internal pages ---- */
+    setProgress(72, 'crawling internal pages');
+    if ($('optCrawl').checked) {
+      const internal = links.filter(l => { try { return new URL(l).host === state.target.host && !/\.(zip|pdf|png|jpg|css|woff2?)$/i.test(l); } catch { return false; } }).slice(0, 20);
+      const pageSecrets = new Set(), pageEmails = new Set(), endpointSet = new Set();
+      let crawled = 0;
+      await pool(internal, 3, async (link) => {
+        let r; try { r = await fetchVia(link); } catch { return; }
+        crawled++; setProgress(72 + Math.round(crawled / internal.length * 10), 'crawled ' + crawled + '/' + internal.length);
+        if (!r || r.status !== 200 || !r.text) return;
+        for (const s of scanSecrets(r.text, link)) {
+          const key = s.name + '::' + s.evidence;
+          if (pageSecrets.has(key)) continue;
+          pageSecrets.add(key);
+          addFinding({ sev:s.sev, cat:'secrets', title:s.name + ' in ' + new URL(link).pathname, detail:'credential in sub-page', evidence:s.evidence, url:link });
+        }
+        for (const e of extractEmails(r.text)) pageEmails.add(e);
+        for (const ep of extractEndpoints(r.text)) endpointSet.add(ep);
+      });
+      const allEmails = new Set([...emails, ...pageEmails]);
+      if (allEmails.size > emails.length) addFinding({ sev:'low', cat:'emails', title: allEmails.size + ' unique emails across crawled pages', detail:'harvested internally', evidence:[...allEmails].slice(0,30).join('\n'), url:state.target.href });
+      if (endpointSet.size) addFinding({ sev:'info', cat:'recon', title: endpointSet.size + ' API-style endpoints discovered', detail:'candidate paths from page sources', evidence:[...endpointSet].slice(0,40).join('\n'), url:state.target.href });
+    }
+
+    /* ---- phase 9: scripts ---- */
+    setProgress(84, 'scanning javascript');
+    const scripts = extractScriptSources(doc, state.base).slice(0, 25);
+    log('scanning ' + scripts.length + ' external scripts', 'info');
+    const scriptSecrets = new Set();
+    await pool(scripts, 3, async (src) => {
+      let r; try { r = await fetchVia(src); } catch { return; }
+      if (!r || r.status !== 200 || !r.text) return;
+      for (const s of scanSecrets(r.text, src)) {
+        const key = s.name + '::' + s.evidence;
+        if (scriptSecrets.has(key)) continue;
+        scriptSecrets.add(key);
+        addFinding({ sev:s.sev, cat:'secrets', title:s.name + ' in JS bundle', detail:'credential shipped to every visitor', evidence:s.evidence, url:src });
+      }
+      for (const ep of extractEndpoints(r.text)) if (ep.length > 8 && ep.includes('/api')) addFinding({ sev:'info', cat:'recon', title:'API endpoint from JS: ' + ep, detail:'client-side endpoint — test auth/rate limits', url:src });
+    });
+
+    /* ---- phase 10: headers ---- */
+    setProgress(94, 'auditing headers');
+    if (home.via === 'direct') {
+      for (const h of SEC_HEADERS) if (!home.headers[h.h]) addFinding({ sev:h.sev, cat:'headers', title:h.label, detail:'missing response header', url:home.url });
+      for (const h of VERSION_HEADERS) if (home.headers[h] && /\d/.test(home.headers[h])) addFinding({ sev:'low', cat:'headers', title:'Version disclosure in ' + h, detail:'exact version leaks', evidence:home.headers[h], url:home.url });
+    } else {
+      addFinding({ sev:'info', cat:'headers', title:'Security headers not auditable via proxy', detail:'headers stripped by proxy (' + home.via + '). Use a custom proxy or inspect in browser devtools.', url:home.url });
+    }
+
+    /* ---- done ---- */
+    setProgress(100, 'done · ' + findings.length + ' findings');
+    const c = { critical:0, high:0, medium:0, low:0, info:0 };
+    for (const f of findings) c[f.sev] = (c[f.sev]||0)+1;
+    log('scan complete · ' + c.critical + 'C ' + c.high + 'H ' + c.medium + 'M ' + c.low + 'L ' + c.info + 'I', 'ok');
+    renderFindings();
+  } catch (e) {
+    log('scan failed: ' + (e.message || e), 'err');
+    setProgress(100, 'failed — try a custom proxy');
+  } finally {
+    state.scanning = false; $('btnScan').disabled = false; $('dot').classList.remove('live');
+  }
+}
+
+function isSoft200(text, homeSig) {
+  if (!text || text.length < 6) return true;
+  if (text.slice(0, 240) === homeSig) return true;
+  const head = text.slice(0, 2000);
+  if (/<title>\s*(?:404|not found|page not found|error)\s*<\/title>/i.test(head)) return true;
+  if (/^(?:<!doctype html|<html)/i.test(head) && /(?:404|not\s+found|page\s+not\s+found)/i.test(head) && text.length > 500) return true;
+  return false;
+}
+
+/* ============================================================
+   RENDERING
+   ============================================================ */
+let activeFilter = null;
+function renderFindings() {
+  const list = $('findingsList');
+  const counts = { critical:0, high:0, medium:0, low:0, info:0 };
+  for (const f of findings) counts[f.sev] = (counts[f.sev]||0)+1;
+  $('nCrit').textContent = counts.critical; $('nHi').textContent = counts.high;
+  $('nMed').textContent = counts.medium;   $('nLo').textContent = counts.low;
+  $('nInfo').textContent = counts.info;
+
+  document.querySelectorAll('.sum').forEach(el => el.classList.toggle('active', el.dataset.f === activeFilter));
+  const note = $('filterNote');
+  if (activeFilter) { note.style.display = 'block'; note.textContent = 'Filtered to ' + activeFilter + ' (' + counts[activeFilter] + ')'; }
+  else note.style.display = 'none';
+
+  if (!findings.length) { list.innerHTML = '<div class="empty">' + (state.scanning ? 'scanning…' : 'Enter a URL and hit Scan.') + '</div>'; return; }
+  const order = { critical:0, high:1, medium:2, low:3, info:4 };
+  const shown = findings.filter(f => !activeFilter || f.sev === activeFilter).sort((a,b)=>order[a.sev]-order[b.sev]);
+  if (!shown.length) { list.innerHTML = '<div class="empty">No findings at this severity.</div>'; return; }
+  list.innerHTML = shown.map(f => {
+    const ev = f.evidence ? '<div class="f-evidence">' + esc(f.evidence) + '</div>' : '';
+    const u = f.url ? '<div class="f-url">' + esc(f.url) + '</div>' : '';
+    return '<div class="finding"><div class="f-row"><span class="sev ' + f.sev + '">' + f.sev + '</span><span class="cat">' + esc(f.cat||'') + '</span><span class="f-title">' + esc(f.title) + '</span></div>' + (f.detail?'<div class="f-detail">'+esc(f.detail)+'</div>':'') + ev + u + '</div>';
+  }).join('');
+}
+
+/* ============================================================
+   WIRING
+   ============================================================ */
+$('btnScan').addEventListener('click', () => {
+  const t = $('target').value.trim();
+  if (!t) { log('enter a URL', 'err'); return; }
+  scan(/^https?:\/\//i.test(t) ? t : 'https://' + t);
+});
+document.querySelectorAll('.sum').forEach(el => el.addEventListener('click', () => {
+  activeFilter = activeFilter === el.dataset.f ? null : el.dataset.f;
+  renderFindings();
+}));
+$('btnClearF').addEventListener('click', () => { activeFilter = null; renderFindings(); });
+$('btnClearL').addEventListener('click', () => { logEl.textContent = ''; });
+$('btnExport').addEventListener('click', () => {
+  if (!findings.length) { log('nothing to export', 'warn'); return; }
+  const blob = new Blob([JSON.stringify({ target: state.target ? state.target.href : null, scanned_at: new Date().toISOString(), findings }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'scan-' + (state.target ? state.target.hostname : 'target') + '-' + Date.now() + '.json';
+  a.click(); URL.revokeObjectURL(a.href);
+  log('exported ' + findings.length + ' findings', 'ok');
+});
+setInterval(() => { $('clock').textContent = new Date().toLocaleTimeString('en-GB'); }, 1000);
+log('ready — enter a URL to scan', 'ok');
+</script>
+</body>
+</html>
